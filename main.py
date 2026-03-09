@@ -15,6 +15,10 @@ from classes.meteors import Meteors, Meteors2, BlackHole
 from classes.explosions import Explosion, Explosion2
 from classes.enemies import Enemy1, Enemy2
 from classes.bosses import Boss1, Boss2, Boss3
+from classes.weapons import WeaponSystem, WeaponType
+from classes.shop import UpgradeShop
+from classes.wave_manager import WaveManager
+from classes.save_manager import SaveManager
 
 
 pygame.init()
@@ -114,6 +118,18 @@ player = Player()
 player_life = 200
 bullet_counter = 200
 
+save_manager = SaveManager()
+weapon_system = WeaponSystem()
+wave_manager = WaveManager()
+
+if save_manager.has_save():
+    loaded_weapon_system = save_manager.load_weapon_system()
+    if loaded_weapon_system:
+        weapon_system = loaded_weapon_system
+    hi_score = save_manager.load_hi_score()
+
+shop = UpgradeShop(weapon_system)
+
 paused = False
 running = True
 
@@ -130,25 +146,69 @@ is_shooting = False
 last_shot_time = 0
 
 
+def get_enemy_groups():
+    return [enemy1_group, enemy2_group, boss1_group, boss2_group, boss3_group]
+
+
+def draw_weapon_hud(screen, weapon_system, x, y):
+    font = pygame.font.SysFont('Comic Sans MS', 16)
+    weapon_names = {
+        WeaponType.BASIC: "Basic",
+        WeaponType.SPREAD: "Spread",
+        WeaponType.LASER: "Laser",
+        WeaponType.HOMING: "Homing"
+    }
+    current = weapon_system.current_weapon
+    level = weapon_system.get_weapon_level(current)
+    text = font.render(f"Weapon: {weapon_names.get(current, 'Unknown')} Lv.{level}", True, (200, 200, 255))
+    screen.blit(text, (x, y))
+
+    hint_font = pygame.font.SysFont('Comic Sans MS', 12)
+    hint = hint_font.render("1-4: Switch Weapons", True, (150, 150, 150))
+    screen.blit(hint, (x, y + 20))
+
+
 while running:
 
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
 
-        elif event.type == pygame.KEYDOWN:
+        if shop.is_active:
+            closed, score = shop.handle_event(event, score)
+            if closed:
+                wave_manager.start_next_wave()
+                save_manager.save(weapon_system, score, wave_manager.current_wave, hi_score)
+            continue
+
+        if event.type == pygame.KEYDOWN:
             if event.key == pygame.K_SPACE and not paused:
-                if bullet_counter > 0 and pygame.time.get_ticks() - last_shot_time > SHOOT_DELAY:
-                    last_shot_time = pygame.time.get_ticks()
-                    bullet = Bullet(player.rect.centerx, player.rect.top)
-                    bullets.add(bullet)
-                    bullet_counter -= 1
+                current_time = pygame.time.get_ticks()
+                if bullet_counter > 0 and weapon_system.can_fire(current_time):
+                    bullets_used = weapon_system.fire(
+                        player.rect.centerx,
+                        player.rect.top,
+                        bullets,
+                        get_enemy_groups()
+                    )
+                    bullet_counter -= bullets_used
                 is_shooting = True
 
             elif event.key == pygame.K_ESCAPE:
+                save_manager.save(weapon_system, score, wave_manager.current_wave, hi_score)
                 sys.exit(0)
             elif event.key == pygame.K_p or event.key == pygame.K_PAUSE:
                 paused = not paused
+
+            elif event.key == pygame.K_1:
+                weapon_system.switch_weapon(WeaponType.BASIC)
+            elif event.key == pygame.K_2:
+                weapon_system.switch_weapon(WeaponType.SPREAD)
+            elif event.key == pygame.K_3:
+                weapon_system.switch_weapon(WeaponType.LASER)
+            elif event.key == pygame.K_4:
+                weapon_system.switch_weapon(WeaponType.HOMING)
+
             elif not paused:
                 if event.key == pygame.K_LEFT:
                     player.move_left()
@@ -176,22 +236,37 @@ while running:
         elif event.type == pygame.JOYBUTTONDOWN:
             if event.button == 0 and not paused:
                 is_shooting = True
-                if bullet_counter > 0:
-                    bullet = Bullet(player.rect.centerx, player.rect.top)
-                    bullets.add(bullet)
-                    bullet_counter -= 1
+                current_time = pygame.time.get_ticks()
+                if bullet_counter > 0 and weapon_system.can_fire(current_time):
+                    bullets_used = weapon_system.fire(
+                        player.rect.centerx,
+                        player.rect.top,
+                        bullets,
+                        get_enemy_groups()
+                    )
+                    bullet_counter -= bullets_used
             elif event.button == 7:
                 paused = not paused
         elif event.type == pygame.JOYBUTTONUP:
             if event.button == 0 and player.original_image is not None:
                 is_shooting = False
 
-    if pygame.time.get_ticks() - last_shot_time > SHOOT_DELAY and is_shooting and not paused:
+    if shop.is_active:
+        shop.draw(screen, score, wave_manager.current_wave)
+        pygame.display.flip()
+        clock.tick(FPS)
+        continue
+
+    current_time = pygame.time.get_ticks()
+    if is_shooting and not paused and weapon_system.can_fire(current_time):
         if bullet_counter > 0:
-            last_shot_time = pygame.time.get_ticks()
-            bullet = Bullet(player.rect.centerx, player.rect.top)
-            bullets.add(bullet)
-            bullet_counter -= 1
+            bullets_used = weapon_system.fire(
+                player.rect.centerx,
+                player.rect.top,
+                bullets,
+                get_enemy_groups()
+            )
+            bullet_counter -= bullets_used
 
     if joystick:
         if not paused:
@@ -204,6 +279,9 @@ while running:
         screen.blit(text, text_rect)
         pygame.display.flip()
         continue
+
+    if wave_manager.update():
+        shop.open()
 
     keys = pygame.key.get_pressed()
 
@@ -248,7 +326,8 @@ while running:
     if score > hi_score:
         hi_score = score
 
-    if random.randint(0, 120) == 0:
+    spawn_chance = int(120 / wave_manager.spawn_rate_modifier)
+    if random.randint(0, spawn_chance) == 0 and wave_manager.can_spawn_enemy():
         enemy_img = random.choice(enemy1_img)
         enemy_object = Enemy1(
             random.randint(100, WIDTH - 50),
@@ -256,6 +335,7 @@ while running:
             enemy_img,
         )
         enemy1_group.add(enemy_object)
+        wave_manager.enemy_spawned()
 
     if score >= 3000 and random.randint(0, 40) == 0 and len(enemy2_group) < 2:
         enemy_img = random.choice(enemy2_img)
@@ -336,6 +416,7 @@ while running:
         black_hole_group.add(black_hole_object)
 
     if player_life <= 0:
+        save_manager.save(weapon_system, 0, 1, hi_score)
         show_game_over(score)
         boss1_spawned = False
         boss1_health = 150
@@ -362,6 +443,7 @@ while running:
         boss3_group.empty()
         explosions.empty()
         explosions2.empty()
+        wave_manager.reset()
 
     for black_hole_object in black_hole_group:
         black_hole_object.update()
@@ -528,6 +610,7 @@ while running:
             explosions.add(explosion)
             enemy_object.kill()
             score += 20
+            wave_manager.enemy_killed()
 
         bullet_collisions = pygame.sprite.spritecollide(enemy_object, bullets, True)
         for bullet_collision in bullet_collisions:
@@ -535,6 +618,7 @@ while running:
             explosions.add(explosion)
             enemy_object.kill()
             score += 50
+            wave_manager.enemy_killed()
 
             if random.randint(0, 8) == 0:
                 bullet_refill = BulletRefill(
@@ -602,7 +686,8 @@ while running:
         for bullet_collision in bullet_collisions:
             explosion2 = Explosion(boss1_object.rect.center, explosion2_images)
             explosions2.add(explosion2)
-            boss1_health -= 5
+            damage = getattr(bullet_collision, 'damage', 5)
+            boss1_health -= damage
             if boss1_health <= 0:
                 explosion = Explosion2(boss1_object.rect.center, explosion3_images)
                 explosions.add(explosion)
@@ -650,7 +735,8 @@ while running:
         for bullet_collision in bullet_collisions:
             explosion2 = Explosion2(boss2_object.rect.center, explosion2_images)
             explosions2.add(explosion2)
-            boss2_health -= 8
+            damage = getattr(bullet_collision, 'damage', 8)
+            boss2_health -= damage
             if boss2_health <= 0:
                 explosion2 = Explosion2(boss2_object.rect.center, explosion3_images)
                 explosions2.add(explosion2)
@@ -698,7 +784,8 @@ while running:
         for bullet_collision in bullet_collisions:
             explosion2 = Explosion2(boss3_object.rect.center, explosion2_images)
             explosions2.add(explosion2)
-            boss3_health -= 6
+            damage = getattr(bullet_collision, 'damage', 6)
+            boss3_health -= damage
             if boss3_health <= 0:
                 explosion2 = Explosion2(boss3_object.rect.center, explosion3_images)
                 explosions2.add(explosion2)
@@ -794,6 +881,10 @@ while running:
     bullet_x_pos = 10
     bullet_y_pos = player_life_surface.get_height() + 20
     screen.blit(bullet_counter_surface, (bullet_x_pos, bullet_y_pos))
+
+    draw_weapon_hud(screen, weapon_system, 10, bullet_y_pos + 35)
+
+    wave_manager.draw_wave_info(screen, WIDTH)
 
     score_surface = pygame.font.SysFont('Comic Sans MS', 30).render(f'{score}', True, (238, 232, 170))
     score_image_rect = score_surface.get_rect()

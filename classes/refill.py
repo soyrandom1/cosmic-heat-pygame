@@ -70,10 +70,10 @@ class DoubleRefill(pygame.sprite.Sprite):
         self.rect = self.image.get_rect()
         self.rect.x = x
         self.rect.y = y
-        self.speed = 2
+        self.speed = 1
         self.direction_x = random.choice([-2, 2])
         self.direction_y = random.choice([-2, 2])
-        self.sound_effect = pygame.mixer.Sound("game_sounds/refill/double_refill.mp3")
+        self.sound_effect = pygame.mixer.Sound("game_sounds/refill/double_refill.wav")
         self.sound_effect.set_volume(0.4)
 
     def update(self):
@@ -95,21 +95,17 @@ class ExtraScore(pygame.sprite.Sprite):
 
     def __init__(self, x, y, image):
         super().__init__()
-        self.original_image = image
-        self.image = self.original_image.copy()
+        self.image = image
         self.rect = self.image.get_rect()
-        self.speed = 2
         self.rect.x = x
         self.rect.y = y
-        self.direction_x = 0
-        self.direction_y = 1
-        self.sound_effect = pygame.mixer.Sound("game_sounds/refill/extra_score.mp3")
-        self.sound_effect.set_volume(0.4)
+        self.speed = 2
+        self.sound_effect = pygame.mixer.Sound("game_sounds/refill/score_coin.wav")
+        self.sound_effect.set_volume(0.5)
 
     def update(self):
-        self.rect.y += self.speed * self.direction_y
-
-        if self.rect.bottom >= HEIGHT + 100:
+        self.rect.y += self.speed
+        if self.rect.top > HEIGHT:
             self.kill()
 
     def draw(self, surface):

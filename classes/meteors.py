@@ -73,14 +73,14 @@ class BlackHole(pygame.sprite.Sprite):
         self.angle = 0
         self.speed = 2
         self.sound_effect = pygame.mixer.Sound("game_sounds/damage/black_hole.mp3")
+        self.sound_effect.set_volume(0.5)
 
     def update(self):
         self.rect.y += self.speed * self.direction_y
-
-        if self.rect.bottom >= HEIGHT + 300:
+        if self.rect.top > HEIGHT:
             self.kill()
 
-        self.angle = (self.angle - 1) % 360
+        self.angle = (self.angle + 2) % 360
         self.image = pygame.transform.rotozoom(self.original_image, self.angle, 1)
         self.rect = self.image.get_rect(center=self.rect.center)
 

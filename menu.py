@@ -70,6 +70,8 @@ while show_menu:
                 main.main()
                 break
             elif quit_button_rect.collidepoint(x, y):
+                explosion_sound.play()
+                pygame.time.wait(500)
                 pygame.quit()
                 sys.exit()
 
@@ -83,54 +85,79 @@ while show_menu:
                     explosion_sound.play()
                     animate_screen()
                     show_menu = False
-                    screen.fill(BLACK)
                     import main
                     main.main()
                     break
                 elif selected_button == 1:
+                    explosion_sound.play()
+                    pygame.time.wait(500)
                     pygame.quit()
                     sys.exit()
 
-        if joystick:
-            if event.type == pygame.JOYBUTTONDOWN:
-                if event.button == 0:
-                    if selected_button == 0:
-                        explosion_sound.play()
-                        animate_screen()
-                        show_menu = False
-                        screen.fill(BLACK)
-                        import main
-                        main.main()
-                        break
-                    elif selected_button == 1:
-                        pygame.quit()
-                        sys.exit()
-            elif event.type == pygame.JOYHATMOTION:
-                if event.value[1] == 1:
-                    selected_button = 0
-                elif event.value[1] == -1:
-                    selected_button = 1
+        if event.type == pygame.JOYBUTTONDOWN:
+            if event.button == 0:  # A button
+                if selected_button == 0:
+                    explosion_sound.play()
+                    animate_screen()
+                    show_menu = False
+                    import main
+                    main.main()
+                    break
+                elif selected_button == 1:
+                    explosion_sound.play()
+                    pygame.time.wait(500)
+                    pygame.quit()
+                    sys.exit()
+            elif event.button == 1:  # B button
+                pass
+            elif event.button == 2:  # X button
+                pass
+            elif event.button == 3:  # Y button
+                pass
+            elif event.button == 4:  # LB button
+                pass
+            elif event.button == 5:  # RB button
+                pass
+            elif event.button == 6:  # Back button
+                pass
+            elif event.button == 7:  # Start button
+                pass
 
+        if event.type == pygame.JOYHATMOTION:
+            if event.value[1] == -1:  # Up
+                selected_button = 0
+            elif event.value[1] == 1:  # Down
+                selected_button = 1
+
+    # Draw menu
     screen.blit(mainmenu_img, (0, 0))
-
+    
+    # Draw logo
     screen.blit(logo_img, (logo_x, logo_y))
-
-    font = pygame.font.SysFont('Comic Sans MS', 40)
-    text = font.render("Play", True, WHITE)
-    pygame.draw.rect(screen, BLACK, play_button_rect, border_radius=10)
+    
+    # Draw buttons
     if selected_button == 0:
-        pygame.draw.rect(screen, RED, play_button_rect, border_radius=10, width=4)
-    text_rect = text.get_rect()
-    text_rect.center = play_button_rect.center
-    screen.blit(text, text_rect)
-    text = font.render("Exit", True, WHITE)
-    pygame.draw.rect(screen, BLACK, quit_button_rect, border_radius=10)
+        pygame.draw.rect(screen, WHITE, play_button_rect, 3)
+        pygame.draw.rect(screen, BLACK, play_button_rect, 1)
+    else:
+        pygame.draw.rect(screen, BLACK, play_button_rect, 2)
+    
     if selected_button == 1:
-        pygame.draw.rect(screen, RED, quit_button_rect, border_radius=10, width=4)
-    text_rect = text.get_rect()
-    text_rect.center = quit_button_rect.center
-    screen.blit(text, text_rect)
+        pygame.draw.rect(screen, WHITE, quit_button_rect, 3)
+        pygame.draw.rect(screen, BLACK, quit_button_rect, 1)
+    else:
+        pygame.draw.rect(screen, BLACK, quit_button_rect, 2)
+    
+    # Draw button text
+    font = pygame.font.SysFont('Impact', 36)
+    play_text = font.render("PLAY", True, WHITE)
+    quit_text = font.render("QUIT", True, WHITE)
+    
+    play_text_rect = play_text.get_rect(center=play_button_rect.center)
+    quit_text_rect = quit_text.get_rect(center=quit_button_rect.center)
+    
+    screen.blit(play_text, play_text_rect)
+    screen.blit(quit_text, quit_text_rect)
+    
     pygame.display.flip()
     clock.tick(60)
-
-pygame.quit()
